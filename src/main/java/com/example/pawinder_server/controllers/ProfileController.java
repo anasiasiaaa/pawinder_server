@@ -1,8 +1,10 @@
 package com.example.pawinder_server.controllers;
 
+import com.example.pawinder_server.entity_classes.Avatar;
 import com.example.pawinder_server.entity_classes.City;
 import com.example.pawinder_server.entity_classes.Country;
 import com.example.pawinder_server.entity_classes.User;
+import com.example.pawinder_server.repository_interfaces.AvatarRepository;
 import com.example.pawinder_server.repository_interfaces.CityRepository;
 import com.example.pawinder_server.repository_interfaces.CountryRepository;
 import com.example.pawinder_server.repository_interfaces.UserRepository;
@@ -21,7 +23,12 @@ public class ProfileController {
     public record ProfileResponse(Integer id_user, String nickname, String email,
                                   String name, String surname,
                                   Integer id_country, String country,
-                                  Integer id_city, String city) {}
+                                  Integer id_city, String city,
+                                  Integer id_avatar, String avatar) {}
+
+    public record AvatarDto(Integer id_avatar, String image_name) {}
+
+    public record AvatarUpdateRequest(Integer id_avatar) {}
 
     public record ProfileUpdateRequest(String name, String surname, Integer id_city) {}
 
@@ -34,11 +41,14 @@ public class ProfileController {
     private final UserRepository users;
     private final CountryRepository countries;
     private final CityRepository cities;
+    private final AvatarRepository avatars;
 
-    public ProfileController(UserRepository users, CountryRepository countries, CityRepository cities) {
+    public ProfileController(UserRepository users, CountryRepository countries,
+                             CityRepository cities, AvatarRepository avatars) {
         this.users = users;
         this.countries = countries;
         this.cities = cities;
+        this.avatars = avatars;
     }
 
     @GetMapping("/users/{id}")
@@ -76,6 +86,30 @@ public class ProfileController {
         return ResponseEntity.ok(toResponse(u));
     }
 
+    @GetMapping("/avatars")
+    public List<AvatarDto> getAvatars() {
+        return avatars.findAllByOrderByIdAsc().stream()
+                .map(a -> new AvatarDto(a.getId(), a.getImageName()))
+                .toList();
+    }
+
+    @PutMapping("/users/{id}/avatar")
+    public ResponseEntity<?> updateAvatar(@PathVariable Integer id, @RequestBody AvatarUpdateRequest r) {
+        Optional<User> found = users.findById(id);
+        if (found.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Пользователь не найден");
+        }
+        if (r == null || r.id_avatar() == null || !avatars.existsById(r.id_avatar())) {
+            return ResponseEntity.badRequest().body("Такого аватара нет");
+        }
+
+        User u = found.get();
+        u.setAvatarId(r.id_avatar());
+        users.save(u);
+
+        return ResponseEntity.ok(toResponse(u));
+    }
+
     @GetMapping("/countries")
     public List<CountryDto> getCountries() {
         return countries.findAllByOrderByNameAsc().stream()
@@ -93,13 +127,16 @@ public class ProfileController {
     private ProfileResponse toResponse(User u) {
         City city = u.getCityId() == null ? null : cities.findById(u.getCityId()).orElse(null);
         Country country = city == null ? null : countries.findById(city.getCountryId()).orElse(null);
+        Avatar avatar = u.getAvatarId() == null ? null : avatars.findById(u.getAvatarId()).orElse(null);
         return new ProfileResponse(
                 u.getId(), u.getNickname(), u.getEmail(),
                 u.getName(), u.getSurname(),
                 country == null ? null : country.getId(),
                 country == null ? null : country.getName(),
                 city == null ? null : city.getId(),
-                city == null ? null : city.getName());
+                city == null ? null : city.getName(),
+                avatar == null ? null : avatar.getId(),
+                avatar == null ? null : avatar.getImageName());
     }
 
     private static String clean(String s) {

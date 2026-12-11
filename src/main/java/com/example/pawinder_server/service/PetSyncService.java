@@ -42,6 +42,8 @@ public class PetSyncService {
     private PetRepository petRepository;
     @Autowired
     private PetTypeRepository petTypeRepository;
+    @Autowired
+    private PetProfileGenerator profileGenerator;
 
     public void syncCats(int count) {
         syncGeneric("https://api.thecatapi.com/v1/images/search?limit=" + count + "&has_breeds=1",
@@ -51,6 +53,24 @@ public class PetSyncService {
     public void syncDogs(int count) {
         syncGeneric("https://api.thedogapi.com/v1/images/search?limit=" + count + "&has_breeds=1",
                 dogApiKey, "Собака", "dogs");
+    }
+
+    /** Заполняет анкетные поля у всех уже сохранённых питомцев после миграции БД. */
+    public int generateProfilesForExistingPets() {
+        List<Pet> pets = petRepository.findAll();
+        int updated = 0;
+        for (Pet pet : pets) {
+            String typeName = pet.getType() == null ? "Собака" : pet.getType().getTypeName();
+            String breed = pet.getBreed();
+            if (breed == null || breed.isBlank()) {
+                breed = cardLogic.resolveName(null, typeName);
+                pet.setBreed(breed);
+            }
+            profileGenerator.completeProfile(pet, typeName, breed, pet.getTemperament());
+            petRepository.save(pet);
+            updated++;
+        }
+        return updated;
     }
 
     private void syncGeneric(String url, String apiKey, String typeName, String reportKey) {
@@ -65,23 +85,42 @@ public class PetSyncService {
                 .orElseThrow(() -> new RuntimeException("Тип '" + typeName + "' не найден в справочнике type"));
 
         CatDogApiItem[] items = response.getBody();
+        if (items == null) {
+            items = new CatDogApiItem[0];
+        }
         int saved = 0;
+        int updated = 0;
         int skipped = 0;
         for (CatDogApiItem item : items) {
-            if (petRepository.existsByApiPetIdAndType_Id(item.getId(), type.getId())) {
+            if (item == null || item.getId() == null || item.getId().isBlank()) {
                 skipped++;
                 continue;
             }
-            Pet pet = new Pet();
+
+            Pet pet = petRepository.findByApiPetIdAndType_Id(item.getId(), type.getId())
+                    .orElseGet(Pet::new);
+            boolean isNew = pet.getId() == null;
             pet.setApiPetId(item.getId());
             pet.setType(type);
-            pet.setPhotoUrl(item.getUrl());
-            pet.setName(cardLogic.resolveName(item.getBreeds(), typeName));
-            pet.setDescription(cardLogic.resolveDescription(item.getBreeds()));
+            if (pet.getPhotoUrl() == null || pet.getPhotoUrl().isBlank()) {
+                pet.setPhotoUrl(item.getUrl());
+            }
+
+            String breed = cardLogic.resolveName(item.getBreeds(), typeName);
+            String temperament = cardLogic.resolveDescription(item.getBreeds());
+            pet.setBreed(breed);
+            profileGenerator.completeProfile(pet, typeName, breed, temperament);
             petRepository.save(pet);
-            saved++;
+
+            if (isNew) {
+                saved++;
+            } else {
+                updated++;
+            }
         }
-        writeReport(reportKey, typeName, items.length, saved, skipped);
+        writeReport(reportKey, typeName, items.length, saved, updated, skipped);
+        log.info("Синхронизация {}: получено={}, добавлено={}, дополнено существующих={}, пропущено={}",
+                typeName, items.length, saved, updated, skipped);
     }
 
     /**
@@ -89,7 +128,7 @@ public class PetSyncService {
      * при ошибке посреди синхронизации отчёт об успехе не публикуется. Сбой записи отчёта не отменяет
      * уже выполненную синхронизацию (данные в БД — основной результат): он фиксируется в журнале.
      */
-    private void writeReport(String reportKey, String typeName, int received, int saved, int skipped) {
+    private void writeReport(String reportKey, String typeName, int received, int saved, int updated, int skipped) {
         if (reportDir == null || reportDir.isBlank()) {
             return;
         }
@@ -99,7 +138,8 @@ public class PetSyncService {
                     "finishedAt=" + Instant.now(),
                     "received=" + received,
                     "saved=" + saved,
-                    "skippedDuplicates=" + skipped));
+                    "updatedExisting=" + updated,
+                    "skipped=" + skipped));
         } catch (IOException | RuntimeException e) {
             log.warn("Отчёт о синхронизации ({}) не записан: {}", reportKey, e.toString());
         }

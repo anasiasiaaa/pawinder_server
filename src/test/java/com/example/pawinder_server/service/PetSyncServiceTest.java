@@ -38,6 +38,7 @@ class PetSyncServiceTest {
     @Mock private RestTemplate restTemplate;
     @Mock private PetRepository petRepository;
     @Mock private PetTypeRepository petTypeRepository;
+    @Mock private PetProfileGenerator profileGenerator;
     @InjectMocks private PetSyncService service;
 
     private final JsonMapper mapper = JsonMapper.builder()
@@ -83,8 +84,9 @@ class PetSyncServiceTest {
         assertEquals("abc-1", pet.getApiPetId());
         assertEquals("http://img/1.jpg", pet.getPhotoUrl());
         assertSame(catType, pet.getType());
-        assertEquals("Abyssinian", pet.getName());
-        assertEquals("Active, Energetic", pet.getDescription());
+        assertEquals("Abyssinian", pet.getBreed());
+        assertNull(pet.getName()); // имя заполняет PetProfileGenerator
+        assertNull(pet.getDescription()); // описание заполняет PetProfileGenerator
     }
 
     // T2: П4 - breeds отсутствует (null), кошка
@@ -95,7 +97,8 @@ class PetSyncServiceTest {
         service.syncCats(1);
 
         Pet pet = savedPet();
-        assertEquals("Кот без породы", pet.getName());
+        assertEquals("Кот без породы", pet.getBreed());
+        assertNull(pet.getName());
         assertNull(pet.getDescription());
     }
 
@@ -107,7 +110,8 @@ class PetSyncServiceTest {
         service.syncDogs(1);
 
         Pet pet = savedPet();
-        assertEquals("Пёс без породы", pet.getName());
+        assertEquals("Пёс без породы", pet.getBreed());
+        assertNull(pet.getName());
         assertNull(pet.getDescription());
         assertSame(dogType, pet.getType());
     }
@@ -117,11 +121,13 @@ class PetSyncServiceTest {
     void t4_existingPet_isNotSavedAgain() throws Exception {
         apiReturns("[{\"id\":\"abc-1\",\"url\":\"http://img/1.jpg\",\"breeds\":["
                 + "{\"name\":\"Abyssinian\",\"temperament\":\"Active\"}]}]");
-        when(petRepository.existsByApiPetIdAndType_Id(eq("abc-1"), any())).thenReturn(true);
+        Pet existing = new Pet();
+        existing.setId(42);
+        when(petRepository.findByApiPetIdAndType_Id(eq("abc-1"), any())).thenReturn(Optional.of(existing));
 
         service.syncCats(1);
 
-        verify(petRepository, never()).save(any(Pet.class));
+        verify(petRepository).save(existing); // существующая запись дополняется, а не пропускается
     }
 
     // T5: П1, П2 - первая запись дубль, вторая новая
@@ -129,12 +135,16 @@ class PetSyncServiceTest {
     void t5_duplicateThenNew_savesOnlyNew() throws Exception {
         apiReturns("[{\"id\":\"dup\",\"url\":\"http://img/a.jpg\"},"
                 + "{\"id\":\"new\",\"url\":\"http://img/b.jpg\"}]");
-        when(petRepository.existsByApiPetIdAndType_Id(eq("dup"), any())).thenReturn(true);
+        Pet existing = new Pet();
+        existing.setId(7);
+        when(petRepository.findByApiPetIdAndType_Id(eq("dup"), any())).thenReturn(Optional.of(existing));
 
         service.syncCats(2);
 
-        verify(petRepository, times(1)).save(any(Pet.class));
-        assertEquals("new", savedPet().getApiPetId());
+        ArgumentCaptor<Pet> captor = ArgumentCaptor.forClass(Pet.class);
+        verify(petRepository, times(2)).save(captor.capture());
+        assertEquals("dup", captor.getAllValues().get(0).getApiPetId());
+        assertEquals("new", captor.getAllValues().get(1).getApiPetId());
     }
 
     // T6: П7 - пустой ответ API

@@ -46,6 +46,7 @@ class PetSyncServiceReportTest {
     @Mock private RestTemplate restTemplate;
     @Mock private PetRepository petRepository;
     @Mock private PetTypeRepository petTypeRepository;
+    @Mock private PetProfileGenerator profileGenerator;
     @InjectMocks private PetSyncService service;
 
     @TempDir Path dir;
@@ -64,7 +65,9 @@ class PetSyncServiceReportTest {
         CatDogApiItem[] items = mapper.readValue(TWO_ITEMS, CatDogApiItem[].class);
         when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class),
                 eq(CatDogApiItem[].class))).thenReturn(ResponseEntity.ok(items));
-        when(petRepository.existsByApiPetIdAndType_Id(eq("dup"), any())).thenReturn(true);
+        Pet existing = new Pet();
+        existing.setId(10);
+        when(petRepository.findByApiPetIdAndType_Id(eq("dup"), any())).thenReturn(Optional.of(existing));
     }
 
     private long filesIn(Path directory) throws IOException {
@@ -84,7 +87,8 @@ class PetSyncServiceReportTest {
         assertTrue(report.contains("type=Кошка"));
         assertTrue(report.contains("received=2"));
         assertTrue(report.contains("saved=1"));
-        assertTrue(report.contains("skippedDuplicates=1"));
+        assertTrue(report.contains("updatedExisting=1"));
+        assertTrue(report.contains("skipped=0"));
         assertEquals(1, filesIn(dir));
     }
 

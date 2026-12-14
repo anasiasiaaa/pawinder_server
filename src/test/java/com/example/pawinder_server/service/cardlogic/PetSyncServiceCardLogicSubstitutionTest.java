@@ -5,6 +5,7 @@ import com.example.pawinder_server.entity_classes.PetType;
 import com.example.pawinder_server.repository_interfaces.PetRepository;
 import com.example.pawinder_server.repository_interfaces.PetTypeRepository;
 import com.example.pawinder_server.service.CatDogApiItem;
+import com.example.pawinder_server.service.PetProfileGenerator;
 import com.example.pawinder_server.service.PetSyncService;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,6 +43,7 @@ class PetSyncServiceCardLogicSubstitutionTest {
     @Mock private RestTemplate restTemplate;
     @Mock private PetRepository petRepository;
     @Mock private PetTypeRepository petTypeRepository;
+    @Mock private PetProfileGenerator profileGenerator;
     @InjectMocks private PetSyncService service;
 
     private final JsonMapper mapper = JsonMapper.builder()
@@ -72,8 +74,7 @@ class PetSyncServiceCardLogicSubstitutionTest {
 
         ArgumentCaptor<Pet> captor = ArgumentCaptor.forClass(Pet.class);
         verify(petRepository, org.mockito.Mockito.times(2)).save(captor.capture());
-        assertEquals("Abyssinian", captor.getAllValues().get(0).getName());
-        assertEquals("Active", captor.getAllValues().get(0).getDescription());
-        assertEquals("Кот без породы", captor.getAllValues().get(1).getName());
+        assertEquals("Abyssinian", captor.getAllValues().get(0).getBreed());
+        assertEquals("Кот без породы", captor.getAllValues().get(1).getBreed());
     }
 }

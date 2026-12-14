@@ -39,7 +39,7 @@ git rev-parse --short HEAD        # записать commit проверяемо
 
 ## Подготовить базу данных
 
-В папке `db/` лежат скрипты: `01-schema.sql` (таблицы) и `02-reference-data.sql` (справочник типов «Кошка», «Собака»). Они рассчитаны на пустую базу `pawinder` и ничего не удаляют.
+В папке `db/` лежат скрипты: `01-schema.sql` (таблицы) и `02-reference-data.sql` (справочники типов и пола). Они рассчитаны на пустую базу `pawinder`. Для уже созданной базы используйте отдельную миграцию `03-pet-card-migration.sql` (выполняется один раз).
 
 Вариант с Docker: скрипты выполняются автоматически при первом запуске контейнера (пароль придумайте сами и не коммитьте его).
 
@@ -147,7 +147,16 @@ curl http://localhost:8080/api/version
 ```powershell
 curl -X POST "http://localhost:8080/api/pets/sync/cats?count=5"
 curl -X POST "http://localhost:8080/api/pets/sync/dogs?count=5"
+# После применения миграции к существующей базе один раз заполните анкеты старых записей:
+curl -X POST "http://localhost:8080/api/pets/generate-profiles"
 curl "http://localhost:8080/api/pets?page=0&size=5"
+# Подробная карточка питомца по его id_pet
+curl "http://localhost:8080/api/pets/1"
+
+# После синхронизации сервер сохраняет фото и породу из Cat/Dog API, а демонстрационные поля анкеты
+# (имя, пол, дата рождения, описание, привычки и уровень активности) генерирует сам.
+# Сгенерированные поля сохраняются в MySQL и не меняются при повторной синхронизации.
+# Все такие анкеты являются вымышленными.
 ```
 
 Проверка развёрнутого в облаке сервера (без установки чего-либо):
@@ -163,7 +172,7 @@ curl "https://pawinder-server.onrender.com/api/pets?page=0&size=5"
 
 - Остановка: `Ctrl+C` в окне, где запущен сервер.
 - Повторный запуск: снова `.\mvnw.cmd spring-boot:run`, результат тот же.
-- Вернуть базу в исходное состояние: `docker rm -f pawinder-mysql` и повторить подготовку базы данных (скрипты из `db/` выполнятся заново). Без Docker: `DROP DATABASE pawinder; CREATE DATABASE pawinder CHARACTER SET utf8mb4;` и снова выполнить оба скрипта.
+- Вернуть базу в исходное состояние: `docker rm -f pawinder-mysql` и повторить подготовку базы данных (скрипты из `db/` выполнятся заново). Без Docker: `DROP DATABASE pawinder; CREATE DATABASE pawinder CHARACTER SET utf8mb4;` и снова выполнить `01-schema.sql` и `02-reference-data.sql`. Для уже существующей базы не удаляйте её — выполните `03-pet-card-migration.sql` один раз.
 
 ## Частые ошибки
 

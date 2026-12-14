@@ -9,5 +9,6 @@ import java.util.List;
 public interface PetRepository extends JpaRepository<Pet, Integer> {
     List<Pet> findByType_Id(Integer typeId);
     boolean existsByApiPetIdAndType_Id(String apiPetId, Integer typeId);
+    java.util.Optional<Pet> findByApiPetIdAndType_Id(String apiPetId, Integer typeId);
     Page<Pet> findByType_Id(Integer typeId, Pageable pageable);
 }

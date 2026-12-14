@@ -1,13 +1,13 @@
 package com.example.pawinder_server.controllers;
 
-import com.example.pawinder_server.entity_classes.Avatar;
 import com.example.pawinder_server.entity_classes.City;
 import com.example.pawinder_server.entity_classes.Country;
 import com.example.pawinder_server.entity_classes.User;
-import com.example.pawinder_server.repository_interfaces.AvatarRepository;
+import com.example.pawinder_server.entity_classes.Avatar;
 import com.example.pawinder_server.repository_interfaces.CityRepository;
 import com.example.pawinder_server.repository_interfaces.CountryRepository;
 import com.example.pawinder_server.repository_interfaces.UserRepository;
+import com.example.pawinder_server.repository_interfaces.AvatarRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -26,11 +26,11 @@ public class ProfileController {
                                   Integer id_city, String city,
                                   Integer id_avatar, String avatar) {}
 
-    public record AvatarDto(Integer id_avatar, String image_name) {}
+    public record ProfileUpdateRequest(String name, String surname, Integer id_city) {}
 
     public record AvatarUpdateRequest(Integer id_avatar) {}
 
-    public record ProfileUpdateRequest(String name, String surname, Integer id_city) {}
+    public record AvatarDto(Integer id_avatar, String image_name) {}
 
     public record CountryDto(Integer id_country, String country) {}
 
@@ -43,8 +43,8 @@ public class ProfileController {
     private final CityRepository cities;
     private final AvatarRepository avatars;
 
-    public ProfileController(UserRepository users, CountryRepository countries,
-                             CityRepository cities, AvatarRepository avatars) {
+    public ProfileController(UserRepository users, CountryRepository countries, CityRepository cities,
+                             AvatarRepository avatars) {
         this.users = users;
         this.countries = countries;
         this.cities = cities;
@@ -58,6 +58,34 @@ public class ProfileController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Пользователь не найден");
         }
         return ResponseEntity.ok(toResponse(found.get()));
+    }
+
+    @GetMapping("/avatars")
+    public List<AvatarDto> getAvatars() {
+        return avatars.findAllByOrderByIdAsc().stream()
+                .map(a -> new AvatarDto(a.getId(), a.getImageName()))
+                .toList();
+    }
+
+    @PutMapping("/users/{id}/avatar")
+    public ResponseEntity<?> updateAvatar(@PathVariable Integer id, @RequestBody AvatarUpdateRequest request) {
+        Optional<User> found = users.findById(id);
+        if (found.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Пользователь не найден");
+        }
+        if (request == null || request.id_avatar() == null) {
+            return ResponseEntity.badRequest().body("Не указан id_avatar");
+        }
+
+        Optional<Avatar> selectedAvatar = avatars.findById(request.id_avatar());
+        if (selectedAvatar.isEmpty()) {
+            return ResponseEntity.badRequest().body("Такой аватар не найден");
+        }
+
+        User user = found.get();
+        user.setAvatarId(selectedAvatar.get().getId());
+        users.save(user);
+        return ResponseEntity.ok(toResponse(user));
     }
 
     @PutMapping("/users/{id}/profile")
@@ -81,30 +109,6 @@ public class ProfileController {
         u.setName(name);
         u.setSurname(surname);
         u.setCityId(r.id_city());
-        users.save(u);
-
-        return ResponseEntity.ok(toResponse(u));
-    }
-
-    @GetMapping("/avatars")
-    public List<AvatarDto> getAvatars() {
-        return avatars.findAllByOrderByIdAsc().stream()
-                .map(a -> new AvatarDto(a.getId(), a.getImageName()))
-                .toList();
-    }
-
-    @PutMapping("/users/{id}/avatar")
-    public ResponseEntity<?> updateAvatar(@PathVariable Integer id, @RequestBody AvatarUpdateRequest r) {
-        Optional<User> found = users.findById(id);
-        if (found.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Пользователь не найден");
-        }
-        if (r == null || r.id_avatar() == null || !avatars.existsById(r.id_avatar())) {
-            return ResponseEntity.badRequest().body("Такого аватара нет");
-        }
-
-        User u = found.get();
-        u.setAvatarId(r.id_avatar());
         users.save(u);
 
         return ResponseEntity.ok(toResponse(u));

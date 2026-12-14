@@ -1,5 +1,6 @@
 package com.example.pawinder_server.controllers;
 
+import com.example.pawinder_server.entity_classes.Avatar;
 import com.example.pawinder_server.entity_classes.User;
 import com.example.pawinder_server.repository_interfaces.AvatarRepository;
 import com.example.pawinder_server.repository_interfaces.CityRepository;
@@ -15,6 +16,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import com.example.pawinder_server.entity_classes.Avatar;
 
 class ProfileControllerAvatarTest {
 
@@ -34,9 +36,13 @@ class ProfileControllerAvatarTest {
     void updateAvatarSavesChosenAvatar() {
         User u = new User();
         when(users.findById(1)).thenReturn(Optional.of(u));
-        when(avatars.existsById(3)).thenReturn(true);
 
-        ResponseEntity<?> r = controller.updateAvatar(1, new ProfileController.AvatarUpdateRequest(3));
+        Avatar avatar = mock(Avatar.class);
+        when(avatar.getId()).thenReturn(3);
+        when(avatars.findById(3)).thenReturn(Optional.of(avatar));
+
+        ResponseEntity<?> r = controller.updateAvatar(
+                1, new ProfileController.AvatarUpdateRequest(3));
 
         assertEquals(HttpStatus.OK, r.getStatusCode());
         assertEquals(3, u.getAvatarId());

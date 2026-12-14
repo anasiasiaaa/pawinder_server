@@ -24,7 +24,7 @@ import java.util.List;
  * <p>Пример использования:
  * <pre>{@code
  * PetCardLogicContract logic = PetCardLogicProvider.get();
- * pet.setName(logic.resolveName(item.getBreeds(), "Кошка"));
+ * pet.setBreed(logic.resolveName(item.getBreeds(), "Кошка"));
  * pet.setDescription(logic.resolveDescription(item.getBreeds()));
  * }</pre>
  */
@@ -37,7 +37,7 @@ public interface PetCardLogicContract {
     String DEFAULT_DOG_NAME = "Пёс без породы";
 
     /**
-     * Определяет название карточки.
+     * Определяет название породы для карточки (историческое имя метода сохранено для совместимости).
      *
      * <p>Порядок проверки: (1) список пород равен {@code null} или пуст;
      * (2) первая порода равна {@code null}; (3) название первой породы

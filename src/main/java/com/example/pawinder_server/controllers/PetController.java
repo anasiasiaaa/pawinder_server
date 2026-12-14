@@ -8,6 +8,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,6 +39,13 @@ public class PetController {
         return "Синхронизировано";
     }
 
+    /** Однократное заполнение новых полей у питомцев, которые уже были в БД до миграции. */
+    @PostMapping("/generate-profiles")
+    public String generateProfiles() {
+        int count = syncService.generateProfilesForExistingPets();
+        return "Анкеты заполнены: " + count;
+    }
+
     // Постраничная выдача: size кошек + size собак, перемешанных
     @GetMapping
     public List<Pet> getPage(@RequestParam(defaultValue = "0") int page,
@@ -48,6 +57,14 @@ public class PetController {
         result.addAll(petRepository.findByType_Id(DOG_TYPE_ID, pageable).getContent());
         Collections.shuffle(result);
         return result;
+    }
+
+
+    /** Подробная карточка одного питомца. */
+    @GetMapping("/{petId}")
+    public Pet getPetById(@PathVariable Integer petId) {
+        return petRepository.findById(petId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Питомец не найден"));
     }
 
     @GetMapping("/type/{typeId}")

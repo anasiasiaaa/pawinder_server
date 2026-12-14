@@ -27,9 +27,8 @@ public class User {
     @Column(name = "city")
     private Integer cityId;
 
-    // insertable = false: при регистрации колонка не передаётся, и БД ставит DEFAULT 1
-    @Column(name = "id_avatar", insertable = false)
-    private Integer avatarId;
+    @Column(name = "id_avatar")
+    private Integer avatarId = 1;
 
 
     public void setId(Integer id) {

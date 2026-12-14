@@ -27,6 +27,9 @@ public class User {
     @Column(name = "city")
     private Integer cityId;
 
+    @Column(name = "id_avatar")
+    private Integer avatarId = 1;
+
 
     public void setId(Integer id) {
         this.id = id;
@@ -76,4 +79,7 @@ public class User {
 
     public Integer getCityId() { return cityId; }
     public void setCityId(Integer cityId) { this.cityId = cityId; }
+
+    public Integer getAvatarId() { return avatarId; }
+    public void setAvatarId(Integer avatarId) { this.avatarId = avatarId; }
 }

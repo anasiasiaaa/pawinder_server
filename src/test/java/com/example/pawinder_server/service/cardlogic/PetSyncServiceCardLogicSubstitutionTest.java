@@ -4,6 +4,7 @@ import com.example.pawinder_server.entity_classes.Pet;
 import com.example.pawinder_server.entity_classes.PetType;
 import com.example.pawinder_server.repository_interfaces.PetRepository;
 import com.example.pawinder_server.repository_interfaces.PetTypeRepository;
+import com.example.pawinder_server.repository_interfaces.ShelterRepository;
 import com.example.pawinder_server.service.CatDogApiItem;
 import com.example.pawinder_server.service.PetProfileGenerator;
 import com.example.pawinder_server.service.PetSyncService;
@@ -39,7 +40,8 @@ import static org.mockito.Mockito.when;
  */
 @ExtendWith(MockitoExtension.class)
 class PetSyncServiceCardLogicSubstitutionTest {
-
+    @Mock
+    private ShelterRepository shelterRepository;
     @Mock private RestTemplate restTemplate;
     @Mock private PetRepository petRepository;
     @Mock private PetTypeRepository petTypeRepository;

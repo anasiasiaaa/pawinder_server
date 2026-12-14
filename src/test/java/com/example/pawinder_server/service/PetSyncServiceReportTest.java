@@ -1,5 +1,5 @@
 package com.example.pawinder_server.service;
-
+import com.example.pawinder_server.repository_interfaces.ShelterRepository;
 import com.example.pawinder_server.entity_classes.Pet;
 import com.example.pawinder_server.entity_classes.PetType;
 import com.example.pawinder_server.repository_interfaces.PetRepository;
@@ -38,7 +38,8 @@ class PetSyncServiceReportTest {
 
     private static final String TWO_ITEMS =
             "[{\"id\":\"dup\",\"url\":\"http://img/a.jpg\"},{\"id\":\"new\",\"url\":\"http://img/b.jpg\"}]";
-
+    @Mock
+    private ShelterRepository shelterRepository;
     @Mock private RestTemplate restTemplate;
     @Mock private PetRepository petRepository;
     @Mock private PetTypeRepository petTypeRepository;

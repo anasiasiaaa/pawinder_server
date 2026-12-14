@@ -1,5 +1,5 @@
 package com.example.pawinder_server.service;
-
+import com.example.pawinder_server.repository_interfaces.ShelterRepository;
 import com.example.pawinder_server.entity_classes.Pet;
 import com.example.pawinder_server.entity_classes.PetType;
 import com.example.pawinder_server.repository_interfaces.PetRepository;
@@ -34,7 +34,8 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class PetSyncServiceTest {
-
+    @Mock
+    private ShelterRepository shelterRepository;
     @Mock private RestTemplate restTemplate;
     @Mock private PetRepository petRepository;
     @Mock private PetTypeRepository petTypeRepository;

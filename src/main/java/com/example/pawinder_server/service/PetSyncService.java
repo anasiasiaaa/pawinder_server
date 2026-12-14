@@ -2,8 +2,10 @@ package com.example.pawinder_server.service;
 
 import com.example.pawinder_server.entity_classes.Pet;
 import com.example.pawinder_server.entity_classes.PetType;
+import com.example.pawinder_server.entity_classes.Shelter;
 import com.example.pawinder_server.repository_interfaces.PetRepository;
 import com.example.pawinder_server.repository_interfaces.PetTypeRepository;
+import com.example.pawinder_server.repository_interfaces.ShelterRepository;
 import com.example.pawinder_server.service.cardlogic.PetCardLogicContract;
 import com.example.pawinder_server.service.cardlogic.PetCardLogicProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +45,8 @@ public class PetSyncService {
     @Autowired
     private PetTypeRepository petTypeRepository;
     @Autowired
+    private ShelterRepository shelterRepository;
+    @Autowired
     private PetProfileGenerator profileGenerator;
 
     public void syncCats(int count) {
@@ -60,6 +64,9 @@ public class PetSyncService {
         List<Pet> pets = petRepository.findAll();
         int updated = 0;
         for (Pet pet : pets) {
+            if (pet.getShelter() == null) {
+                assignDemoShelter(pet, pet.getApiPetId());
+            }
             String typeName = pet.getType() == null ? "Собака" : pet.getType().getTypeName();
             String breed = pet.getBreed();
             if (breed == null || breed.isBlank()) {
@@ -71,6 +78,18 @@ public class PetSyncService {
             updated++;
         }
         return updated;
+    }
+
+
+    /** Назначает стабильный демонстрационный приют: одно животное не меняет приют
+     * при повторной синхронизации. Если справочник ещё не заполнен — оставляет поле пустым. */
+    private void assignDemoShelter(Pet pet, String stableKey) {
+        List<Shelter> shelters = shelterRepository.findAllByOrderByIdAsc();
+        if (shelters.isEmpty()) {
+            return;
+        }
+        int index = Math.floorMod(String.valueOf(stableKey).hashCode(), shelters.size());
+        pet.setShelter(shelters.get(index));
     }
 
     private void syncGeneric(String url, String apiKey, String typeName, String reportKey) {
@@ -102,6 +121,9 @@ public class PetSyncService {
             boolean isNew = pet.getId() == null;
             pet.setApiPetId(item.getId());
             pet.setType(type);
+            if (pet.getShelter() == null) {
+                assignDemoShelter(pet, item.getId());
+            }
             if (pet.getPhotoUrl() == null || pet.getPhotoUrl().isBlank()) {
                 pet.setPhotoUrl(item.getUrl());
             }

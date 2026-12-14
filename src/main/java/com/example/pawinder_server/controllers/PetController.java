@@ -46,19 +46,22 @@ public class PetController {
         return "Анкеты заполнены: " + count;
     }
 
-    // Постраничная выдача: size кошек + size собак, перемешанных
+    // Единая постраничная выдача. Размер страницы по умолчанию — 30 питомцев.
     @GetMapping
-    public List<Pet> getPage(@RequestParam(defaultValue = "0") int page,
-                             @RequestParam(defaultValue = "5") int size) {
+    public List<Pet> getPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "30") int size,
+            @RequestParam(required = false) String city) {
+        if (page < 0 || size < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Некорректные параметры пагинации");
+        }
+        size = Math.min(size, 30);
         Pageable pageable = PageRequest.of(page, size, Sort.by("id"));
-
-        List<Pet> result = new ArrayList<>();
-        result.addAll(petRepository.findByType_Id(CAT_TYPE_ID, pageable).getContent());
-        result.addAll(petRepository.findByType_Id(DOG_TYPE_ID, pageable).getContent());
-        Collections.shuffle(result);
-        return result;
+        if (city != null && !city.trim().isEmpty()) {
+            return petRepository.findByShelter_City_NameIgnoreCase(city.trim(), pageable).getContent();
+        }
+        return petRepository.findAll(pageable).getContent();
     }
-
 
     /** Подробная карточка одного питомца. */
     @GetMapping("/{petId}")

@@ -21,6 +21,10 @@ public class Pet {
     private PetType type;
 
     @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "id_shelter")
+    private Shelter shelter;
+
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "id_sex")
     private Sex sex;
 
@@ -52,6 +56,7 @@ public class Pet {
     public String getApiPetId() { return apiPetId; }
     public PetType getType() { return type; }
     public Sex getSex() { return sex; }
+    public Shelter getShelter() { return shelter; }
     public String getName() { return name; }
     public String getBreed() { return breed; }
     public LocalDate getBirthday() { return birthday; }
@@ -65,6 +70,7 @@ public class Pet {
     public void setApiPetId(String apiPetId) { this.apiPetId = apiPetId; }
     public void setType(PetType type) { this.type = type; }
     public void setSex(Sex sex) { this.sex = sex; }
+    public void setShelter(Shelter shelter) { this.shelter = shelter; }
     public void setName(String name) { this.name = name; }
     public void setBreed(String breed) { this.breed = breed; }
     public void setBirthday(LocalDate birthday) { this.birthday = birthday; }

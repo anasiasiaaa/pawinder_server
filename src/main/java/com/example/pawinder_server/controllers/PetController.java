@@ -47,17 +47,44 @@ public class PetController {
     }
 
     // Постраничная выдача: size кошек + size собак, перемешанных
+
+    // Постраничная выдача: до 15 кошек + до 15 собак
     @GetMapping
-    public List<Pet> getPage(@RequestParam(defaultValue = "0") int page,
-                             @RequestParam(defaultValue = "5") int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("id"));
+    public List<Pet> getPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size) {
+
+        if (page < 0 || size < 1) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Некорректные параметры пагинации"
+            );
+        }
+
+        // Не позволяем одному запросу загружать слишком много животных
+        size = Math.min(size, 15);
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by("id")
+        );
 
         List<Pet> result = new ArrayList<>();
-        result.addAll(petRepository.findByType_Id(CAT_TYPE_ID, pageable).getContent());
-        result.addAll(petRepository.findByType_Id(DOG_TYPE_ID, pageable).getContent());
+
+        result.addAll(
+                petRepository.findByType_Id(CAT_TYPE_ID, pageable).getContent()
+        );
+
+        result.addAll(
+                petRepository.findByType_Id(DOG_TYPE_ID, pageable).getContent()
+        );
+
         Collections.shuffle(result);
+
         return result;
     }
+
 
 
     /** Подробная карточка одного питомца. */

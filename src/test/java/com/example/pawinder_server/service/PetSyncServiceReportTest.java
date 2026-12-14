@@ -30,11 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 /** ПЗ №3 (Р5): файл отчёта о синхронизации на уровне PetSyncService. */
 @ExtendWith(MockitoExtension.class)
@@ -111,7 +107,7 @@ class PetSyncServiceReportTest {
 
         assertDoesNotThrow(() -> service.syncCats(2));
 
-        verify(petRepository).save(any(Pet.class));
+        verify(petRepository, times(2)).save(any(Pet.class));
         assertFalse(Files.exists(missing));
     }
 }

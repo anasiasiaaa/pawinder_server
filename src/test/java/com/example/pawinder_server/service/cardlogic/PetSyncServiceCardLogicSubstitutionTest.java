@@ -5,6 +5,7 @@ import com.example.pawinder_server.entity_classes.PetType;
 import com.example.pawinder_server.repository_interfaces.PetRepository;
 import com.example.pawinder_server.repository_interfaces.PetTypeRepository;
 import com.example.pawinder_server.service.CatDogApiItem;
+import com.example.pawinder_server.service.PetProfileGenerator;
 import com.example.pawinder_server.service.PetSyncService;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;

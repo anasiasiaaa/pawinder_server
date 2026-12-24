@@ -85,6 +85,10 @@ public class PetSyncService {
      * при повторной синхронизации. Если справочник ещё не заполнен — оставляет поле пустым. */
     private void assignDemoShelter(Pet pet, String stableKey) {
         List<Shelter> shelters = shelterRepository.findAllByOrderByIdAsc();
+        assignDemoShelter(pet, stableKey, shelters);
+    }
+
+    private void assignDemoShelter(Pet pet, String stableKey, List<Shelter> shelters) {
         if (shelters.isEmpty()) {
             return;
         }
@@ -110,6 +114,8 @@ public class PetSyncService {
         int saved = 0;
         int updated = 0;
         int skipped = 0;
+        // Снимок справочника принадлежит одной синхронизации, между запросами не кэшируется.
+        List<Shelter> syncShelters = null;
         for (CatDogApiItem item : items) {
             if (item == null || item.getId() == null || item.getId().isBlank()) {
                 skipped++;
@@ -122,7 +128,10 @@ public class PetSyncService {
             pet.setApiPetId(item.getId());
             pet.setType(type);
             if (pet.getShelter() == null) {
-                assignDemoShelter(pet, item.getId());
+                if (syncShelters == null) {
+                    syncShelters = shelterRepository.findAllByOrderByIdAsc();
+                }
+                assignDemoShelter(pet, item.getId(), syncShelters);
             }
             if (pet.getPhotoUrl() == null || pet.getPhotoUrl().isBlank()) {
                 pet.setPhotoUrl(item.getUrl());

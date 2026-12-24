@@ -34,6 +34,79 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class PetSyncServiceTest {
+    @Test
+    void externalTimeout_doesNotWriteData_andServiceCanBeReused() throws Exception {
+        when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class),
+                eq(CatDogApiItem[].class))).thenThrow(new org.springframework.web.client.ResourceAccessException(
+                        "injected timeout", new java.net.SocketTimeoutException("test")));
+        assertThrows(org.springframework.web.client.ResourceAccessException.class, () -> service.syncCats(1));
+        verify(petRepository, never()).save(any(Pet.class));
+        // doReturn позволяет заменить заглушку, которая сейчас выбрасывает исключение.
+        CatDogApiItem[] items = mapper.readValue("[{\"id\":\"recovered\",\"url\":\"http://img/x\"}]", CatDogApiItem[].class);
+        org.mockito.Mockito.doReturn(ResponseEntity.ok(items)).when(restTemplate).exchange(anyString(),
+                eq(HttpMethod.GET), any(HttpEntity.class), eq(CatDogApiItem[].class));
+        assertDoesNotThrow(() -> service.syncCats(1));
+        verify(petRepository, times(1)).save(any(Pet.class));
+    }
+    @Test
+    void shelterDirectory_isLoadedOncePerSync_andAssignmentIsStable() throws Exception {
+        var first = new com.example.pawinder_server.entity_classes.Shelter();
+        var second = new com.example.pawinder_server.entity_classes.Shelter();
+        when(shelterRepository.findAllByOrderByIdAsc()).thenReturn(java.util.List.of(first, second));
+        apiReturns("[{\"id\":\"a\",\"url\":\"http://img/a\"},{\"id\":\"b\",\"url\":\"http://img/b\"}]");
+        service.syncCats(2);
+        verify(shelterRepository, times(1)).findAllByOrderByIdAsc();
+        ArgumentCaptor<Pet> pets = ArgumentCaptor.forClass(Pet.class);
+        verify(petRepository, times(2)).save(pets.capture());
+        assertSame(second, pets.getAllValues().get(0).getShelter());
+        assertSame(first, pets.getAllValues().get(1).getShelter());
+        // Следующая синхронизация получает новый снимок, а не использует вечный кэш.
+        when(shelterRepository.findAllByOrderByIdAsc()).thenReturn(java.util.List.of(first));
+        service.syncCats(2);
+        verify(shelterRepository, times(2)).findAllByOrderByIdAsc();
+    }
+
+    @Test
+    void existingShelter_isPreserved_withoutDirectoryLookup() throws Exception {
+        Pet existing = new Pet();
+        existing.setId(42);
+        var shelter = new com.example.pawinder_server.entity_classes.Shelter();
+        existing.setShelter(shelter);
+        when(petRepository.findByApiPetIdAndType_Id(eq("known"), any())).thenReturn(Optional.of(existing));
+        apiReturns("[{\"id\":\"known\",\"url\":\"http://img/x\"}]");
+        service.syncCats(1);
+        verify(shelterRepository, never()).findAllByOrderByIdAsc();
+        assertSame(shelter, existing.getShelter());
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named = "lab.experiment", matches = "true")
+    void syncScalingExperiment() throws Exception {
+        // Модель задержки справочника: не измерение MySQL и не реальная сеть.
+        when(shelterRepository.findAllByOrderByIdAsc()).thenAnswer(invocation -> {
+            Thread.sleep(1);
+            return java.util.List.of();
+        });
+        for (int n : new int[]{10, 100}) {
+            StringBuilder json = new StringBuilder("[");
+            for (int i = 0; i < n; i++) {
+                if (i > 0) json.append(',');
+                json.append("{\"id\":\"pet-").append(i).append("\",\"url\":\"http://img/x\"}");
+            }
+            apiReturns(json.append(']').toString());
+            for (int r = -2; r <= 7; r++) {
+                org.mockito.Mockito.clearInvocations(petRepository, shelterRepository);
+                long start = System.nanoTime();
+                service.syncCats(n);
+                double ms = (System.nanoTime() - start) / 1e6;
+                verify(petRepository, times(n)).save(any(Pet.class));
+                long calls = org.mockito.Mockito.mockingDetails(shelterRepository).getInvocations().stream()
+                        .filter(v -> v.getMethod().getName().equals("findAllByOrderByIdAsc")).count();
+                if (r > 0) System.out.printf(java.util.Locale.ROOT,
+                        "SYNC_MEASURE,%d,%d,%.6f,%d%n", n, r, ms, calls);
+            }
+        }
+    }
     @Mock
     private ShelterRepository shelterRepository;
     @Mock private RestTemplate restTemplate;

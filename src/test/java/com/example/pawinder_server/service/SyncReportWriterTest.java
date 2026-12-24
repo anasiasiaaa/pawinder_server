@@ -19,6 +19,20 @@ import static org.junit.jupiter.api.Assertions.*;
  * Ожидаемое состояние записано в комментарии к каждому случаю ДО запуска.
  */
 class SyncReportWriterTest {
+    @Test
+    void repeatedFailures_releaseTemporaryFiles_andAllowReuse() throws IOException {
+        Path target = dir.resolve("last-sync-cats.txt");
+        Files.writeString(target, "previous\n", StandardCharsets.UTF_8);
+        for (int i = 0; i < 100; i++) {
+            assertThrows(IllegalStateException.class,
+                    () -> SyncReportWriter.write(target, failingAfter(1)));
+            assertEquals("previous\n", Files.readString(target, StandardCharsets.UTF_8));
+            assertEquals(1, filesInDir(), "после каждого отказа остался только прежний отчёт");
+        }
+        SyncReportWriter.write(target, List.of("recovered"));
+        assertEquals("recovered\n", Files.readString(target, StandardCharsets.UTF_8));
+        assertEquals(1, filesInDir());
+    }
 
     @TempDir
     Path dir;

@@ -57,3 +57,17 @@ jobs:
           ACTUAL=$(unzip -p "$JAR" BOOT-INF/classes/git.properties | grep '^git.commit.id.abbrev=' | cut -d= -f2)
           echo "jar=$JAR expected=$EXPECTED actual=$ACTUAL"
           test "$EXPECTED" = "$ACTUAL"
+
+      - name: Package verified server and SHA-256
+        run: |
+          cd target
+          sha256sum *-SNAPSHOT.jar > server.sha256
+          sha256sum -c server.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pawinder-server-${{ github.sha }}
+          path: |
+            target/*-SNAPSHOT.jar
+            target/server.sha256
+          if-no-files-found: error

@@ -14,10 +14,11 @@ public class DefaultPetCardLogic implements PetCardLogicContract {
             return fallback;
         }
         BreedInfo first = breeds.get(0);
-        if (first == null || first.getName() == null || first.getName().isBlank()) {
+        if (first == null || first.getName() == null) {
             return fallback;
         }
-        return first.getName().trim();
+        String name = first.getName().trim();
+        return name.isBlank() ? fallback : name;
     }
 
     @Override

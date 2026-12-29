@@ -14,8 +14,8 @@ public class AlternativePetCardLogic implements PetCardLogicContract {
         String fallback = "Кошка".equals(typeName) ? DEFAULT_CAT_NAME : DEFAULT_DOG_NAME;
         return firstBreed(breeds)
                 .map(BreedInfo::getName)
-                .filter(name -> !name.isBlank())
                 .map(String::trim)
+                .filter(name -> !name.isBlank())
                 .orElse(fallback);
     }
 
